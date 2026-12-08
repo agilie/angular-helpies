@@ -174,7 +174,9 @@ Limitations:
 
 ### `Cacheable(options?)` (method)
 
-Parameter: `Partial<{ lifetime: number }>`; `lifetime` appears in the type but **time-based expiry is not implemented** — after the first resolved value the method keeps returning the cached result (for observables, via `of(cachedValue)`).
+Parameter: `Partial<{ lifetime: number }>`. After the first resolved value the method keeps returning the cached result (for observables, via `of(cachedValue)`).
+
+`lifetime` is the number of **milliseconds** the cached value stays valid, counted from the moment the value was stored (for promises and observables — from the moment it was resolved / emitted). The first call after that runs the original method again and caches the new result for another `lifetime`. Without `lifetime` (the default) the cached value never expires.
 
 Behaves like a **per-decorator-lifetime** cache (closure), with an `inProgress` state for the first call.
 
@@ -219,6 +221,12 @@ class Api {
   @Cacheable()
   load(): Promise<Data> {
     return fetch("/api").then((r) => r.json());
+  }
+
+  /** Re-fetched at most once per minute. */
+  @Cacheable({ lifetime: 60 * 1000 })
+  loadRates(): Promise<Rates> {
+    return fetch("/api/rates").then((r) => r.json());
   }
 }
 ```
