@@ -4,6 +4,10 @@ import {tap} from 'rxjs/operators';
 export type FuncType = 'observable' | 'promise' | 'value';
 
 export interface CacheOptions {
+  /**
+   * Time in milliseconds the cached value stays valid, counted from the moment it has been stored.
+   * The value never expires when the lifetime is not set
+   */
   lifetime: number;
 }
 
@@ -13,7 +17,10 @@ const DEFAULT_CACHE_OPTIONS: CacheOptions = {
 
 export function Cacheable(options?: Partial<CacheOptions>): MethodDecorator {
 
+  const {lifetime} = {...DEFAULT_CACHE_OPTIONS, ...options};
+
   let cachedValue: any;
+  let cachedAt: number;
   let funcType: FuncType;
   let inProgress = false;
   let result: Promise<any> | Observable<any> | any;
@@ -22,6 +29,10 @@ export function Cacheable(options?: Partial<CacheOptions>): MethodDecorator {
     const method = descriptor.value;
 
     descriptor.value = function(...args) {
+
+      if (isExpired()) {
+        cachedValue = undefined;
+      }
 
       if (typeof cachedValue !== 'undefined') {
         switch (funcType) {
@@ -66,5 +77,10 @@ export function Cacheable(options?: Partial<CacheOptions>): MethodDecorator {
 
   function putCache(value) {
     cachedValue = value;
+    cachedAt = Date.now();
+  }
+
+  function isExpired(): boolean {
+    return typeof cachedValue !== 'undefined' && typeof lifetime === 'number' && Date.now() - cachedAt >= lifetime;
   }
 }
